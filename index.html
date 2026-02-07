@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MemTrainer">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0a0c12">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
+    <title>Mnemonic Trainer</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --neon-num: #007BC2;
+            --btn-color: #007BC2;
+            --bg-dark: #0a0c12; 
+            --card-bg: #111827;
+            --line: rgba(255, 255, 255, 0.1);
+            --text-red: #ff6b6b;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--bg-dark);
+            font-family: 'Inter', sans-serif;
+            color: white;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow: hidden;
+        }
+
+        /* --- TARJETA PRINCIPAL --- */
+        .card {
+            background-color: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 24px;
+            width: 300px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        /* Animación de feedback para errores o conflictos */
+        .pulse-blue { 
+            animation: pulse-animation 0.6s ease-out; 
+        }
+
+        @keyframes pulse-animation {
+            0% { background-color: var(--card-bg); }
+            30% { background-color: #004d7a; }
+            100% { background-color: var(--card-bg); }
+        }
+
+        #display-top {
+            font-size: 4.5rem;
+            font-weight: 800;
+            color: var(--neon-num);
+            height: 5.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .divider { 
+            height: 1px; 
+            background: var(--line); 
+            margin: 1.5rem auto; 
+            width: 80%; 
+        }
+
+        #display-bottom {
+            font-size: 3.5rem;
+            font-weight: 700;
+            height: 4.5rem;
+            margin-bottom: 2.5rem;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --- BOTONES --- */
+        .button-group { 
+            display: flex; 
+            gap: 12px; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        button {
+            background-color: var(--btn-color);
+            color: white; 
+            border: none; 
+            padding: 1.2rem;
+            font-size: 1.3rem; 
+            font-weight: 700; 
+            border-radius: 14px;
+            cursor: pointer; 
+            transition: transform 0.2s ease;
+            text-transform: uppercase; 
+            display: flex;
+            justify-content: center; 
+            align-items: center; 
+            position: relative;
+            touch-action: none;
+        }
+
+        #main-btn { 
+            flex-grow: 1; 
+        }
+
+        .icon-btn { 
+            width: 64px; 
+            height: 64px; 
+            flex-shrink: 0; 
+            padding: 0; 
+        }
+        
+        /* Borde de progreso para el Timer */
+        .icon-btn.active-timer { 
+            background: conic-gradient(white var(--progress, 0%), var(--btn-color) var(--progress, 0%)); 
+            padding: 3px; 
+        }
+
+        .icon-btn .inner-content { 
+            background-color: var(--btn-color); 
+            width: 100%; 
+            height: 100%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            border-radius: 11px; 
+        }
+
+        /* --- PANEL DE CONFIGURACIÓN (Ajuste Mobile) --- */
+        #timer-settings, #complete-dialog {
+            position: fixed; 
+            top: 50%; 
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(31, 41, 55, 0.98);
+            padding: 20px; 
+            border-radius: 28px;
+            display: none; 
+            flex-direction: column; 
+            gap: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 1000; 
+            width: 340px; 
+            max-width: 90vw; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            max-height: 85vh; 
+            overflow-y: auto;
+        }
+
+        .overlay-bg {
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100vw; 
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.7); 
+            backdrop-filter: blur(5px); 
+            z-index: 999; 
+            display: none;
+        }
+
+        /* --- CONTROLES INTERNOS --- */
+        .setting-item { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 8px; 
+            text-align: left; 
+        }
+
+        .setting-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+        }
+
+        .setting-item label { 
+            font-size: 0.85rem; 
+            color: var(--neon-num); 
+            font-weight: 800; 
+            text-transform: uppercase; 
+        }
+
+        /* Rejilla de selección */
+        .range-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-auto-flow: column; 
+            gap: 8px;
+            background: #0a0c12;
+            padding: 12px;
+            border-radius: 12px;
+            border: 2px solid #374151;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .range-grid.list-view {
+            grid-template-rows: repeat(50, auto);
+        }
+
+        .range-option { 
+            display: flex; 
+            align-items: center; 
+            gap: 8px; 
+            font-size: 0.9rem; 
+            cursor: pointer; 
+            color: #e5e7eb; 
+        }
+
+        .range-option input { 
+            width: 18px; 
+            height: 18px; 
+            accent-color: var(--neon-num); 
+        }
+
+        .word-item {
+            font-size: 0.95rem;
+            padding: 8px 2px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            gap: 10px;
+            cursor: pointer;
+            align-items: center;
+        }
+
+        .word-item span { 
+            color: var(--neon-num); 
+            font-weight: 900; 
+            min-width: 22px; 
+            font-family: monospace; 
+        }
+
+        .setting-item select { 
+            background: #0a0c12; 
+            color: white; 
+            border: 2px solid #374151; 
+            border-radius: 12px; 
+            padding: 10px; 
+            font-size: 1rem; 
+            outline: none; 
+            font-weight: 600;
+        }
+
+        /* --- INDICADORES SUPERIORES --- */
+        #progress-info, #sound-toggle {
+            position: absolute; 
+            top: 18px; 
+            font-size: 0.75rem; 
+            font-weight: bold; 
+            opacity: 0.8;
+        }
+
+        #progress-info { right: 20px; color: var(--neon-num); }
+        #progress-info.conflict-phase { color: var(--text-red); }
+        #sound-toggle { left: 20px; cursor: pointer; color: var(--neon-num); }
+
+        .invisible { visibility: hidden !important; }
+    </style>
+</head>
+<body>
+
+    <div class="overlay-bg" id="overlay"></div>
+
+    <div class="card" id="game-card">
+        <div id="sound-toggle" onclick="toggleSound()">
+            <i data-lucide="volume-2"></i>
+        </div>
+        <div id="progress-info">0/0</div>
+
+        <div id="timer-settings">
+            <div class="setting-item">
+                <div class="setting-header">
+                    <label id="range-title">Rango de Práctica</label>
+                    <div class="view-toggle" id="eye-btn" onclick="toggleDictionaryView()" style="cursor: pointer; color: var(--neon-num);">
+                        <i data-lucide="eye" style="width: 20px;"></i>
+                    </div>
+                </div>
+                <div class="range-grid" id="range-options"></div>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <div class="setting-item" style="flex: 1;">
+                    <label>Check (ms)</label>
+                    <select id="check-time"></select>
+                </div>
+                <div class="setting-item" style="flex: 1;">
+                    <label>Next (ms)</label>
+                    <select id="next-time"></select>
+                </div>
+            </div>
+
+            <div class="setting-item">
+                <label>Voz del Sistema</label>
+                <select id="voice-select"></select>
+            </div>
+        </div>
+
+        <div id="complete-dialog">
+            <i data-lucide="party-popper" style="color: var(--neon-num); margin: 0 auto; width: 56px; height: 56px;"></i>
+            <h2 style="margin: 15px 0 5px 0; font-size: 1.6rem;">¡Completado!</h2>
+            <p style="font-size: 1rem; opacity: 0.7;">Set terminado con éxito.</p>
+        </div>
+
+        <div id="display-top">--</div>
+        <div class="divider"></div>
+        <div id="display-bottom">---</div>
+        
+        <div class="button-group">
+            <button class="icon-btn" onclick="toggleMode()">
+                <div class="inner-content"><i data-lucide="refresh-cw"></i></div>
+            </button>
+            <button id="main-btn" onclick="handleAction()">CHECK</button>
+            <button class="icon-btn" id="timer-btn">
+                <div class="inner-content"><i data-lucide="timer"></i></div>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // --- DICCIONARIO ---
+        const casilleroMental = {
+            "00": "Seso", "01": "Sidra", "02": "Seno", "03": "Semen", "04": "Saco", "05": "Silla", "06": "Sofá", "07": "Sierra", "08": "Soga", "09": "Sable",
+            "10": "Taza", "11": "Dado", "12": "Tina", "13": "Timón", "14": "Taco", "15": "Tela", "16": "Teflón", "17": "Toro", "18": "Tigre", "19": "Tabla",
+            "20": "Nuez", "21": "Nudo", "22": "Niños", "23": "Nomo", "24": "Ñoqui", "25": "Nylon", "26": "Nafta", "27": "Nariz", "28": "Negro", "29": "Nube",
+            "30": "Maíz", "31": "Moto", "32": "Mono", "33": "Momia", "34": "Moco", "35": "Miel", "36": "Mafia", "37": "Morral", "38": "Mago", "39": "Mapa",
+            "40": "Queso", "41": "Cuadro", "42": "Canoa", "43": "Cama", "44": "Coca", "45": "Culo", "46": "Cofre", "47": "Carro", "48": "Kigüi", "49": "Capa",
+            "50": "Luz", "51": "Lata", "52": "Leña", "53": "Lima", "54": "Loki", "55": "Lolo", "56": "Elfo", "57": "Loro", "58": "Lego", "59": "Lupa",
+            "60": "Faso", "61": "Feto", "62": "Finn", "63": "Fimosis", "64": "Foca", "65": "Flauta", "66": "Fifa", "67": "Forro", "68": "Fuego", "69": "Febo",
+            "70": "Raíz", "71": "Rata", "72": "Rana", "73": "Rama", "74": "Roca", "75": "Reloj", "76": "Rifle", "77": "Riera", "78": "Regla", "79": "Rupaul",
+            "80": "Gusano", "81": "Gato", "82": "Guante", "83": "Goma", "84": "Goku", "85": "Gollum", "86": "Gafas", "87": "Gorra", "88": "Gaga", "89": "Gabo",
+            "90": "Vaso", "91": "Pato", "92": "Pino", "93": "BMO", "94": "Boca", "95": "Pala", "96": "Bufanda", "97": "Perro", "98": "Baguette", "99": "Pipa"
+        };
+
+        // --- ESTADO INICIAL ---
+        let settings = JSON.parse(localStorage.getItem('mnemoTrainer_v5_6')) || {
+            checkTime: "3000",
+            nextTime: "3000",
+            soundEnabled: true,
+            ranges: ["0", "10", "20", "30", "40", "50", "60", "70", "80", "90"]
+        };
+
+        let trainingMode = "wordToNum";
+        let deck = [];
+        let currentIndex = -1;
+        let step = "CHECK"; 
+        let isDictionaryMode = false;
+        let conflictKeys = new Set();
+        let addedConflicts = new Set();
+        let timerInterval = null;
+        let autoMode = false;
+        let selectedVoice = null;
+        let rangeChanged = false;
+        let wasAutoModeBeforeSettings = false;
+        let isExtensionPhase = false;
+
+        const rangeContainer = document.getElementById('range-options');
+
+        // --- FUNCIONES DE RENDERIZADO ---
+
+        function renderRangeSelectors() {
+            isDictionaryMode = false;
+            document.getElementById('range-title').innerText = "Rango de Práctica";
+            document.getElementById('eye-btn').innerHTML = '<i data-lucide="eye" style="width: 20px;"></i>';
+            rangeContainer.classList.remove('list-view');
+            rangeContainer.style.gridTemplateRows = "repeat(5, auto)";
+            rangeContainer.innerHTML = '';
+            
+            const sortedRanges = Array.from({length: 10}, (_, i) => (i * 10).toString());
+            
+            sortedRanges.forEach(r => {
+                const label = document.createElement('label');
+                label.className = 'range-option';
+                const isChecked = settings.ranges.includes(r);
+                label.innerHTML = `
+                    <input type="checkbox" ${isChecked ? 'checked' : ''} value="${r}">
+                    ${r.padStart(2,'0')}-${(parseInt(r)+9).toString().padStart(2,'0')}
+                `;
+                
+                label.querySelector('input').addEventListener('change', (e) => {
+                    rangeChanged = true;
+                    if(e.target.checked) {
+                        if(!settings.ranges.includes(e.target.value)) settings.ranges.push(e.target.value);
+                    } else {
+                        settings.ranges = settings.ranges.filter(x => x !== e.target.value);
+                    }
+                    saveToStorage();
+                });
+                rangeContainer.appendChild(label);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleDictionaryView() {
+            if (!isDictionaryMode) {
+                isDictionaryMode = true;
+                document.getElementById('range-title').innerText = "Lista de Palabras";
+                document.getElementById('eye-btn').innerHTML = '<i data-lucide="settings-2" style="width: 20px;"></i>';
+                rangeContainer.classList.add('list-view');
+                rangeContainer.innerHTML = '';
+                
+                const sortedKeys = Object.keys(casilleroMental).sort((a,b) => parseInt(a) - parseInt(b));
+                sortedKeys.forEach(key => {
+                    const decena = (Math.floor(parseInt(key) / 10) * 10).toString();
+                    if (settings.ranges.includes(decena)) {
+                        const item = document.createElement('div');
+                        item.className = 'word-item';
+                        item.innerHTML = `<span>${key}</span> ${casilleroMental[key]}`;
+                        item.onclick = () => speak(casilleroMental[key], true);
+                        rangeContainer.appendChild(item);
+                    }
+                });
+            } else { renderRangeSelectors(); }
+            lucide.createIcons();
+        }
+
+        // --- GESTIÓN DE TIEMPOS Y AUDIO ---
+
+        const times = [2000, 3000, 4000, 5000, 8000, 10000];
+        ['check-time', 'next-time'].forEach(id => {
+            const el = document.getElementById(id);
+            times.forEach(t => {
+                const opt = new Option(`${t/1000}s`, t);
+                if(t.toString() === (id === 'check-time' ? settings.checkTime : settings.nextTime)) opt.selected = true;
+                el.add(opt);
+            });
+        });
+
+        function saveToStorage() {
+            localStorage.setItem('mnemoTrainer_v5_6', JSON.stringify(settings));
+        }
+
+        function loadVoices() {
+            const voices = window.speechSynthesis.getVoices();
+            const es = voices.filter(v => v.lang.startsWith('es'));
+            const select = document.getElementById('voice-select');
+            select.innerHTML = es.map(v => `<option value="${v.name}">${v.name}</option>`).join('');
+            if (es.length > 0) selectedVoice = es[0];
+            select.onchange = () => selectedVoice = voices.find(v => v.name === select.value);
+        }
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+
+        function speak(text, force = false) {
+            if (!settings.soundEnabled) return;
+            if (!force && document.getElementById('timer-settings').style.display === 'flex') return;
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            if (selectedVoice) msg.voice = selectedVoice;
+            msg.lang = 'es-ES';
+            window.speechSynthesis.speak(msg);
+        }
+
+        // --- LÓGICA DE MAZO ---
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function smartShuffle(list) {
+            if (new Set(list).size < 2) return list;
+            let res = [], tmp = [...list];
+            while (tmp.length > 0) {
+                shuffle(tmp);
+                let f = false;
+                for (let i = 0; i < tmp.length; i++) {
+                    if (res.length === 0 || tmp[i] !== res[res.length - 1]) {
+                        res.push(tmp.splice(i, 1)[0]); f = true; break;
+                    }
+                }
+                if (!f) res.push(tmp.pop());
+            }
+            return res;
+        }
+
+        function buildDeck() {
+            // RED DE SEGURIDAD MEJORADA: Si no hay rangos elegidos, se ponen todos.
+            if (settings.ranges.length === 0) {
+                settings.ranges = ["0", "10", "20", "30", "40", "50", "60", "70", "80", "90"];
+                saveToStorage();
+                // Si la config estaba abierta, actualizamos los checks visualmente
+                if (document.getElementById('timer-settings').style.display === 'flex') {
+                    renderRangeSelectors();
+                }
+            }
+
+            let active = [];
+            settings.ranges.forEach(r => {
+                for(let i=parseInt(r); i < parseInt(r)+10; i++) {
+                    active.push(i.toString().padStart(2, '0'));
+                }
+            });
+            
+            let base = shuffle([...active]);
+            let final = [];
+            conflictKeys.clear(); addedConflicts.clear(); isExtensionPhase = false;
+            document.getElementById('progress-info').classList.remove('conflict-phase');
+
+            for (let i = 0; i < base.length; i += 10) {
+                let chunk = base.slice(i, i + 10);
+                final.push(...chunk);
+                if (i + 15 < base.length) {
+                    let toRepeat = shuffle([...chunk]).slice(0, Math.floor(Math.random() * 2) + 1);
+                    base.splice(i + 15, 0, ...toRepeat);
+                }
+            }
+            deck = final;
+            currentIndex = -1;
+        }
+
+        function injectConflict(key) {
+            if (!key || addedConflicts.has(key) || isExtensionPhase) return;
+            if (deck.length - currentIndex < 10) {
+                addedConflicts.add(key); conflictKeys.add(key); return;
+            }
+            addedConflicts.add(key); conflictKeys.add(key);
+            deck.splice(currentIndex + Math.floor(Math.random() * 5) + 3, 0, key);
+            for(let i=0; i<2; i++) {
+                let pos = Math.floor(Math.random() * (deck.length - (currentIndex+10))) + (currentIndex+10);
+                deck.splice(pos, 0, key);
+            }
+        }
+
+        function renderNext() {
+            currentIndex++;
+            if (currentIndex >= deck.length) {
+                if (conflictKeys.size > 0) {
+                    isExtensionPhase = true;
+                    document.getElementById('progress-info').classList.add('conflict-phase');
+                    let ex = [];
+                    conflictKeys.forEach(k => { for(let i=0; i<3; i++) ex.push(k); });
+                    deck.push(...smartShuffle(ex)); conflictKeys.clear();
+                    renderNext(); return;
+                }
+                stopTimerInternal();
+                document.getElementById('complete-dialog').style.display = 'flex';
+                document.getElementById('overlay').style.display = 'block';
+                return;
+            }
+
+            document.getElementById('display-top').classList.add('invisible');
+            document.getElementById('display-bottom').classList.add('invisible');
+            
+            let k = deck[currentIndex];
+            document.getElementById('display-top').innerText = k;
+            document.getElementById('display-bottom').innerText = casilleroMental[k];
+
+            if (trainingMode === "wordToNum") {
+                document.getElementById('display-bottom').classList.remove('invisible');
+                speak(casilleroMental[k]);
+            } else {
+                document.getElementById('display-top').classList.remove('invisible');
+                speak(k);
+            }
+
+            document.getElementById('progress-info').innerText = `${currentIndex + 1}/${deck.length}`;
+            document.getElementById('main-btn').innerText = "CHECK";
+            step = "CHECK";
+            if(autoMode) startTimer(parseInt(document.getElementById('check-time').value));
+        }
+
+        function handleAction() {
+            if (step === "CHECK") {
+                document.getElementById('display-top').classList.remove('invisible');
+                document.getElementById('display-bottom').classList.remove('invisible');
+                document.getElementById('main-btn').innerText = "NEXT";
+                step = "NEXT";
+                speak(trainingMode === "wordToNum" ? deck[currentIndex] : casilleroMental[deck[currentIndex]]);
+                if(autoMode) startTimer(parseInt(document.getElementById('next-time').value));
+            } else { renderNext(); }
+        }
+
+        // --- TIMER ---
+
+        function startTimer(ms) {
+            clearInterval(timerInterval);
+            let s = Date.now();
+            document.getElementById('timer-btn').classList.add('active-timer');
+            timerInterval = setInterval(() => {
+                let p = ((Date.now() - s) / ms) * 100;
+                if (p >= 100) {
+                    clearInterval(timerInterval);
+                    document.getElementById('timer-btn').style.setProperty('--progress', '0%');
+                    handleAction();
+                } else {
+                    document.getElementById('timer-btn').style.setProperty('--progress', p + '%');
+                }
+            }, 30);
+        }
+
+        function stopTimerInternal() {
+            autoMode = false; clearInterval(timerInterval);
+            document.getElementById('timer-btn').classList.remove('active-timer');
+            document.getElementById('timer-btn').style.setProperty('--progress', '0%');
+        }
+
+        // --- EVENTOS ---
+
+        function toggleMode() {
+            trainingMode = (trainingMode === "wordToNum") ? "numToWord" : "wordToNum";
+            stopTimerInternal(); buildDeck(); renderNext();
+        }
+
+        function toggleSound() {
+            settings.soundEnabled = !settings.soundEnabled;
+            updateSoundIcon(); saveToStorage();
+        }
+
+        function updateSoundIcon() {
+            document.getElementById('sound-toggle').innerHTML = `<i data-lucide="${settings.soundEnabled ? 'volume-2' : 'volume-x'}"></i>`;
+            lucide.createIcons();
+        }
+
+        const openSettings = () => {
+            wasAutoModeBeforeSettings = autoMode;
+            stopTimerInternal(); rangeChanged = false;
+            renderRangeSelectors();
+            document.getElementById('timer-settings').style.display = 'flex';
+            document.getElementById('overlay').style.display = 'block';
+        };
+
+        let timerPressTimeout;
+        const tBtn = document.getElementById('timer-btn');
+        ['mousedown', 'touchstart'].forEach(evt => {
+            tBtn.addEventListener(evt, () => timerPressTimeout = setTimeout(openSettings, 600));
+        });
+        ['mouseup', 'touchend', 'mouseleave'].forEach(evt => {
+            tBtn.addEventListener(evt, () => clearTimeout(timerPressTimeout));
+        });
+
+        document.getElementById('game-card').addEventListener('dblclick', (e) => {
+            if (isExtensionPhase || e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+            document.getElementById('game-card').classList.add('pulse-blue');
+            setTimeout(() => document.getElementById('game-card').classList.remove('pulse-blue'), 600);
+            injectConflict(deck[currentIndex]);
+            if (currentIndex > 0) injectConflict(deck[currentIndex - 1]);
+            document.getElementById('progress-info').innerText = `${currentIndex + 1}/${deck.length}`;
+        });
+
+        document.getElementById('overlay').onclick = () => {
+            const comp = document.getElementById('complete-dialog');
+            const sett = document.getElementById('timer-settings');
+
+            if (comp.style.display === 'flex') {
+                comp.style.display = 'none'; document.getElementById('overlay').style.display = 'none';
+                buildDeck(); renderNext(); return;
+            }
+
+            if (sett.style.display === 'flex') {
+                // AQUÍ APLICAMOS TU LÓGICA: Si el usuario cerró sin nada marcado, forzamos todo.
+                if (settings.ranges.length === 0) {
+                    settings.ranges = ["0", "10", "20", "30", "40", "50", "60", "70", "80", "90"];
+                    rangeChanged = true; // Forzamos reconstrucción del mazo
+                }
+                
+                settings.checkTime = document.getElementById('check-time').value;
+                settings.nextTime = document.getElementById('next-time').value;
+                saveToStorage();
+                
+                sett.style.display = 'none'; document.getElementById('overlay').style.display = 'none';
+                
+                if (rangeChanged) {
+                    buildDeck(); renderNext();
+                } else if (wasAutoModeBeforeSettings) {
+                    autoMode = true;
+                    startTimer(parseInt(document.getElementById(step === "CHECK" ? 'check-time' : 'next-time').value));
+                }
+            }
+        };
+
+        tBtn.onclick = () => {
+            autoMode = !autoMode;
+            if (autoMode) startTimer(parseInt(document.getElementById(step === "CHECK" ? 'check-time' : 'next-time').value));
+            else stopTimerInternal();
+        };
+
+        updateSoundIcon(); buildDeck(); renderNext();
+    </script>
+</body>
+</html>
